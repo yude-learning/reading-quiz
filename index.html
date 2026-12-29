@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html>
+<head>
+  
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>育德國小閱讀理解測驗AI工具</title>
+  <style>
+    :root {
+      --primary: #4A90E2;
+      --secondary: #50E3C2;
+      --bg-color: #F4F7F6;
+      --text-color: #333;
+      --border-radius: 12px;
+    }
+    body { font-family: 'Helvetica Neue', Helvetica, Arial, '微軟正黑體', sans-serif; background-color: var(--bg-color); color: var(--text-color); margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; }
+    .header { background-color: var(--primary); color: white; text-align: center; padding: 15px; font-size: 1.5rem; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .container { flex: 1; padding: 20px; max-width: 1200px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+    .view { display: none; }
+    .view.active { display: block; }
+    
+    /* 卡片與表單 */
+    .card { background: white; border-radius: var(--border-radius); padding: 30px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); max-width: 500px; margin: 20px auto; }
+    .form-group { margin-bottom: 20px; }
+    label { display: block; margin-bottom: 8px; font-weight: bold; }
+    select, input[type="text"] { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1.1rem; box-sizing: border-box; }
+    button { background-color: var(--primary); color: white; border: none; padding: 12px 20px; font-size: 1.1rem; border-radius: 8px; cursor: pointer; width: 100%; transition: opacity 0.2s; }
+    button:active { opacity: 0.8; }
+    button.secondary { background-color: #95a5a6; }
+    button.success { background-color: #2ecc71; }
+    
+    /* 闖關按鈕設計 */
+    .genre-container { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; justify-content: center; }
+    .genre-btn { background-color: #34495e; color: white; border: none; padding: 12px 15px; border-radius: 8px; font-size: 1.1rem; cursor: pointer; flex: 1 1 calc(20% - 10px); min-width: 90px; transition: all 0.3s; }
+    .genre-btn:hover { background-color: #2c3e50; }
+    .genre-btn.active { background-color: #e67e22; transform: scale(1.05); box-shadow: 0 4px 8px rgba(230,126,34,0.3); font-weight: bold; }
+    
+    .level-container { display: flex; flex-direction: column; gap: 12px; }
+    .level-btn { background-color: white; color: var(--text-color); border: 2px solid var(--primary); padding: 15px 20px; border-radius: 10px; font-size: 1.2rem; font-weight: bold; cursor: pointer; text-align: left; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s; }
+    .level-btn:hover { background-color: #e8f4fd; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    .level-btn::after { content: '前往挑戰 🚀'; font-size: 1rem; color: var(--primary); font-weight: normal; }
+    
+    /* 測驗畫面與語音圖示 */
+    .test-layout { display: flex; flex-direction: column; gap: 20px; height: 80vh; }
+    .pane { background: white; border-radius: var(--border-radius); padding: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); overflow-y: auto; flex: 1; }
+    @media (min-width: 768px) { .test-layout { flex-direction: row; } .pane { width: 50%; } }
+    
+    .tts-icon { cursor: pointer; margin-right: 8px; font-size: 1.3rem; user-select: none; transition: transform 0.2s; display: inline-block; background: #e8f4fd; border-radius: 50%; padding: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .tts-icon:hover { transform: scale(1.15); background: #d0e7f9; }
+    .tts-icon:active { transform: scale(0.95); }
+    
+    #article-content { line-height: 1.8; font-size: 1.15rem; }
+    .question-box { margin-bottom: 25px; border-bottom: 1px dashed #ccc; padding-bottom: 15px; }
+    .question-title { font-weight: bold; font-size: 1.1rem; margin-bottom: 10px; line-height: 1.5; }
+    .option-label { display: block; padding: 10px; background: #f9f9f9; margin-bottom: 8px; border-radius: 6px; cursor: pointer; }
+    .option-label:active { background: #e9ecef; }
+    input[type="radio"] { transform: scale(1.2); margin-right: 10px; }
+    .leaderboard-box { margin-top: 30px; }
+    .rank-item { display: flex; justify-content: space-between; padding: 12px; border-bottom: 1px solid #eee; align-items: center; }
+    .rank-1 { font-weight: bold; color: #d35400; background: #fff3e0; }
+    .rank-2 { font-weight: bold; color: #7f8c8d; background: #f2f4f4; }
+    .rank-3 { font-weight: bold; color: #b9770e; background: #fcf3cf; }
+    .footer { background-color: #34495e; color: #ecf0f1; text-align: center; padding: 15px; font-size: 0.9rem; margin-top: auto; }
+  </style>
+</head>
+<body>
+
+  <div class="header">育德國小閱讀理解測驗AI工具</div>
+
+  <div class="container">
+    
+    <!-- 視圖 1：登入畫面 -->
+    <div id="view-login" class="view active card">
+      <h2 style="text-align:center;">學生登入</h2>
+      <div class="form-group">
+        <label>年級</label>
+        <select id="sel-grade-level">
+          <option value="">請選擇年級...</option>
+          <option value="六年">六年級</option><option value="五年">五年級</option>
+          <option value="四年">四年級</option><option value="三年">三年級</option>
+          <option value="二年">二年級</option><option value="一年">一年級</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>班級</label>
+        <select id="sel-class-name">
+          <option value="">請選擇班級...</option>
+          <option value="甲">甲班</option><option value="乙">乙班</option>
+          <option value="丙">丙班</option><option value="丁">丁班</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>座號</label>
+        <select id="sel-number"><option value="">請選擇座號...</option></select>
+      </div>
+      <div class="form-group">
+        <label>姓名 <span style="color: #e74c3c; font-size: 0.85rem; font-weight: normal;">(請打入真實姓名，不支援數字)</span></label>
+        <input type="text" id="in-name" placeholder="輸入中文姓名（勿輸入數字），第2次起可使用暱稱">
+      </div>
+      <button onclick="doLogin()">進入系統</button>
+    </div>
+
+    <!-- 視圖 2：主控台 -->
+    <div id="view-dashboard" class="view">
+      <div class="card" style="max-width: 800px;">
+        <h2>嗨，<span id="display-student-name"></span>！請選擇任務關卡</h2>
+        
+        <div id="loading-msg" style="text-align:center; color:#666; margin: 20px 0;">關卡讀取中，請稍候...</div>
+        
+        <div class="genre-container" id="genre-container"></div>
+        <div class="level-container" id="level-container"></div>
+        
+        <hr style="margin: 40px 0 20px 0;">
+        
+        <!-- 帶有刷新按鈕的排行榜標題 -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 30px; margin-bottom: 10px;">
+          <h3 style="margin: 0;">🏆 英雄榜 (Top 10)</h3>
+          <button onclick="loadLeaderboard()" class="secondary" style="width: auto; padding: 6px 12px; font-size: 0.9rem;">🔄 刷新排行榜</button>
+        </div>
+        <div class="form-group">
+          <select id="sel-lb-article" onchange="loadLeaderboard()">
+            <option value="">請先選擇文章查看排行榜...</option>
+          </select>
+        </div>
+        <div id="leaderboard-content" class="leaderboard-box">
+          <p style="color:#666;">請選擇文章以載入排行榜。</p>
+        </div>
+      </div>
+    </div> <!-- 🌟 補上原本缺失的標籤，正確關閉 view-dashboard -->
+
+    <!-- 視圖 3：測驗畫面 -->
+    <div id="view-test" class="view">
+      <div class="test-layout">
+        <!-- 左側文章 -->
+        <div class="pane" id="pane-article" onscroll="checkScroll()">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2 id="article-title" style="margin: 0;">文章標題</h2>
+            <button onclick="stopTTS()" class="secondary" style="background-color:#e74c3c; width:auto; padding:6px 12px; font-size:0.9rem;">⏹ 停止報讀</button>
+          </div>
+          <div id="article-content">文章內容讀取中...</div>
+        </div>
+        
+        <!-- 右側測驗 -->
+        <div class="pane" id="pane-quiz">
+          <h2>閱讀理解測驗</h2>
+          <div id="quiz-container">讀取題目中...</div>
+          <button class="success" onclick="submitQuiz()" id="btn-submit" style="margin-top:20px;">送出測驗</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 視圖 4：結果回饋 -->
+    <div id="view-result" class="view card" style="text-align: center; max-width: 800px;">
+      <h2>測驗完成！</h2>
+      <h1 style="font-size: 4rem; color: var(--primary); margin: 10px 0;" id="result-score">--</h1>
+      <p style="font-size: 1.2rem;">分</p>
+      
+      <div style="background: #e8f8f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
+        <h3 style="margin-top:0; color: #16a085;">🤖 AI 學習點評</h3>
+        <p id="ai-feedback" style="font-size: 1.1rem; line-height: 1.6;"></p>
+      </div>
+
+      <!-- 解析呈現場域 -->
+      <div id="result-details" style="margin-top: 30px; text-align: left;"></div>
+      
+      <button onclick="backToDashboard()" style="margin-top: 20px;">回關卡列表</button>
+    </div>
+
+  </div>
+
+  <div class="footer">育德國小閱讀理解測驗AI工具 ｜ 教務處開發</div>
+
+  <script>(function(){'use strict';const rpcEndpoint="https://script.google.com/macros/s/AKfycbzMENo50bHzvoi_wxBOcxodYLqYrnMDrX10CSRL-B-o3hq_JD60VDocspVI8Yifdlc/exec",rpcSource="yude-reading-rpc",methods=["getArticleList","getArticleAndQuestions","submitTest","getLeaderboard"];function rpc(action,args){return new Promise((resolve,reject)=>{const requestId=crypto.randomUUID();const frame=document.createElement('iframe');frame.name='rpc_'+requestId;frame.hidden=true;frame.setAttribute('aria-hidden','true');const form=document.createElement('form');form.method='post';form.action=rpcEndpoint;form.target=frame.name;form.hidden=true;for(const [k,v] of Object.entries({action,requestId,args:JSON.stringify(args)})){const i=document.createElement('input');i.type='hidden';i.name=k;i.value=v;form.appendChild(i);}let timer;const clean=()=>{clearTimeout(timer);window.removeEventListener('message',receive);frame.remove();form.remove()};function receive(e){let host;try{host=new URL(e.origin).hostname}catch(_){return}if(host!=='script.google.com'&&host!=='script.googleusercontent.com'&&!host.endsWith('.script.googleusercontent.com')&&!host.endsWith('-script.googleusercontent.com'))return;const d=e.data;if(!d||d.source!==rpcSource||d.requestId!==requestId)return;clean();d.ok?resolve(d.result):reject(new Error(d.message||'伺服器暫時無法回應'));}window.addEventListener('message',receive);document.body.append(frame,form);timer=setTimeout(()=>{clean();reject(new Error('連線逾時，請稍後重試'))},90000);form.submit();});}function runner(){let success=()=>{},failure=e=>{alert(e.message||'連線失敗，請重新整理後再試');};const r={withSuccessHandler(f){success=f;return r},withFailureHandler(f){failure=f;return r}};for(const method of methods)r[method]=(...args)=>{rpc(method,args).then(success).catch(failure);return r};return r;}window.google=window.google||{};window.google.script=window.google.script||{};Object.defineProperty(window.google.script,'run',{get:runner});})();</script>
+<script>
+    let studentInfo = {};
+    let globalArticles = [];
+    let currentTestArticleId = "";
+    let currentArticleData = {};
+    let lastExamReviewData = []; 
+    let timeLog = { readStart: 0, testStart: 0 };
+    let hasScrolled = false;
+    let synth = window.speechSynthesis;
+    let ttsUtterance = null;
+
+    // 頁面載入時：檢查是否已有登入紀錄
+    window.onload = function() {
+      let numSelect = document.getElementById("sel-number");
+      for(let i=1; i<=40; i++) {
+        let opt = document.createElement("option");
+        opt.value = i < 10 ? "0"+i : i;
+        opt.text = i + "號";
+        numSelect.add(opt);
+      }
+
+      let savedInfo = sessionStorage.getItem("studentInfo");
+      if (savedInfo) {
+        studentInfo = JSON.parse(savedInfo);
+        document.getElementById("display-student-name").innerText = studentInfo.name;
+        switchView("view-dashboard");
+        google.script.run.withSuccessHandler(renderDashboard).getArticleList();
+      }
+    };
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+    }
+
+    // 登入時：檢驗姓名不可包含數字，並儲存個資
+    function doLogin() {
+      let gradeLevel = document.getElementById("sel-grade-level").value;
+      let className = document.getElementById("sel-class-name").value;
+      studentInfo.number = document.getElementById("sel-number").value;
+      studentInfo.name = document.getElementById("in-name").value.trim();
+      
+      if(!gradeLevel || !className || !studentInfo.number || !studentInfo.name) {
+        alert("請完整選擇年級、班級、座號，並輸入姓名喔！");
+        return;
+      }
+
+      // 修正後的防呆正則：檢查姓名是否含有半形或全形數字
+      let numberRegex = /[0-9\uFF10-\uFF19]/;
+      if (numberRegex.test(studentInfo.name)) {
+        alert("請輸入真實姓名或中文/英文暱稱，不可以包含數字喔！");
+        return;
+      }
+      
+      studentInfo.grade = gradeLevel + className; 
+      
+      sessionStorage.setItem("studentInfo", JSON.stringify(studentInfo));
+
+      document.getElementById("display-student-name").innerText = studentInfo.name;
+      switchView("view-dashboard");
+      google.script.run.withSuccessHandler(renderDashboard).getArticleList();
+    }
+
+    function renderDashboard(articles) {
+      globalArticles = articles;
+      document.getElementById("loading-msg").style.display = "none";
+      
+      let genres = [...new Set(articles.map(a => a.genre))];
+      let genreContainer = document.getElementById("genre-container");
+      genreContainer.innerHTML = "";
+      
+      let lbSelect = document.getElementById("sel-lb-article");
+      lbSelect.innerHTML = '<option value="">請選擇文章查看排行榜...</option>';
+      articles.forEach(a => {
+        lbSelect.innerHTML += `<option value="${a.id}">[${a.genre}] ${a.title}</option>`;
+      });
+
+      if (genres.length === 0) {
+        genreContainer.innerHTML = "<p>目前還沒有任何任務關卡喔！</p>";
+        return;
+      }
+
+      genres.forEach((genre, idx) => {
+        let btn = document.createElement("button");
+        btn.className = "genre-btn";
+        btn.innerText = genre;
+        btn.onclick = function() {
+          document.querySelectorAll(".genre-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          showLevels(genre);
+        };
+        genreContainer.appendChild(btn);
+        if(idx === 0) btn.click();
+      });
+    }
+
+    function showLevels(genre) {
+      let levelContainer = document.getElementById("level-container");
+      levelContainer.innerHTML = "";
+      let filtered = globalArticles.filter(a => a.genre === genre);
+      filtered.forEach((a, idx) => {
+        let btn = document.createElement("button");
+        btn.className = "level-btn";
+        btn.innerHTML = `<span>關卡 ${idx + 1}：${a.title}</span>`;
+        btn.onclick = function() { startTest(a.id); };
+        levelContainer.appendChild(btn);
+      });
+    }
+
+    function startTest(articleId) {
+      currentTestArticleId = articleId;
+      document.getElementById("btn-submit").disabled = true;
+      document.getElementById("btn-submit").innerText = "題目準備中...";
+      switchView("view-test");
+      google.script.run.withSuccessHandler(renderTest).getArticleAndQuestions(articleId);
+    }
+
+    function renderTest(data) {
+      currentArticleData = data;
+      
+      if (!data.questions || data.questions.length === 0) {
+        alert("這篇文章目前沒有題目喔！請通知老師檢查。");
+        switchView("view-dashboard");
+        return;
+      }
+
+      document.getElementById("article-title").innerText = data.title;
+      
+      let paragraphs = data.content.split(/\r?\n/).filter(p => p.trim() !== '');
+      currentArticleData.paragraphs = paragraphs;
+      
+      let articleHtml = "";
+      paragraphs.forEach((p, idx) => {
+        let cleanText = p.replace(/^[ \u3000]+/, ''); 
+        articleHtml += `<div style="margin-bottom: 15px; display: flex; align-items: flex-start;">
+          <span class="tts-icon" onclick="speakParagraph(${idx})" title="報讀此段落" style="margin-top: 3px;">🔊</span>
+          <div style="flex: 1; text-align: justify; line-height: 1.8; text-indent: 2em;">${cleanText}</div>
+        </div>`;
+      });
+      document.getElementById("article-content").innerHTML = articleHtml;
+      
+      let quizHtml = "";
+      let letters = ["A", "B", "C", "D"];
+      data.questions.forEach((q, idx) => {
+        quizHtml += `<div class="question-box">
+          <div class="question-title">
+            <span class="tts-icon" onclick="speakQuestion(${idx})" title="報讀題目與選項">🔊</span>
+            ${idx + 1}. ${q.q}
+          </div>`;
+        q.options.forEach((opt, optIdx) => {
+          quizHtml += `<label class="option-label">
+            <input type="radio" name="q${idx}" value="${letters[optIdx]}"> ${letters[optIdx]}. ${opt}
+          </label>`;
+        });
+        quizHtml += `</div>`;
+      });
+      document.getElementById("quiz-container").innerHTML = quizHtml;
+      
+      document.getElementById("pane-article").scrollTop = 0;
+      hasScrolled = false;
+      timeLog.readStart = new Date().getTime();
+      document.getElementById("btn-submit").disabled = false;
+      document.getElementById("btn-submit").innerText = "送出測驗";
+    }
+
+    function checkScroll() {
+      let pane = document.getElementById("pane-article");
+      if (pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 20) {
+        hasScrolled = true;
+      }
+    }
+
+    function speakParagraph(idx) {
+      synth.cancel();
+      let text = currentArticleData.paragraphs[idx];
+      ttsUtterance = new SpeechSynthesisUtterance(text);
+      ttsUtterance.lang = 'zh-TW';
+      synth.speak(ttsUtterance);
+    }
+
+    function speakQuestion(idx) {
+      synth.cancel();
+      let q = currentArticleData.questions[idx];
+      let text = `第${idx + 1}題。${q.q}。選項A：${q.options[0]}。選項B：${q.options[1]}。選項C：${q.options[2]}。選項D：${q.options[3]}。`;
+      ttsUtterance = new SpeechSynthesisUtterance(text);
+      ttsUtterance.lang = 'zh-TW';
+      synth.speak(ttsUtterance);
+    }
+
+    function stopTTS() { synth.cancel(); }
+
+    function submitQuiz() {
+      stopTTS();
+      
+      let endTime = new Date().getTime();
+      let totalTimeSec = Math.floor((endTime - timeLog.readStart) / 1000);
+      let readT = Math.floor(totalTimeSec * 0.6);
+      let quizT = totalTimeSec - readT;
+
+      let score = 0;
+      let wrongLogArr = [];
+      let allAnswered = true;
+      let letters = ["A", "B", "C", "D"];
+      
+      lastExamReviewData = [];
+
+      currentArticleData.questions.forEach((q, idx) => {
+        let selected = document.querySelector(`input[name="q${idx}"]:checked`);
+        if(!selected) {
+          allAnswered = false;
+        } else {
+          let uVal = selected.value;
+          let isCorrect = (uVal === q.ans);
+          if (isCorrect) {
+            score += 20;
+          } else {
+            wrongLogArr.push("Q" + (idx + 1));
+          }
+          
+          lastExamReviewData.push({
+            qTitle: q.q,
+            userAnsLetter: uVal,
+            userAnsText: q.options[letters.indexOf(uVal)],
+            correctAnsLetter: q.ans,
+            correctAnsText: q.options[letters.indexOf(q.ans)],
+            isCorrect: isCorrect,
+            explanation: q.explanation || "老師尚未提供這題的解析喔！"
+          });
+        }
+      });
+
+      if(!allAnswered) { alert("請確認每一題都作答完畢喔！"); return; }
+
+      let payload = {
+        grade: studentInfo.grade,
+        number: studentInfo.number,
+        name: studentInfo.name,
+        articleId: currentTestArticleId,
+        articleTitle: currentArticleData.title,
+        readTime: readT,
+        quizTime: quizT,
+        scrolled: hasScrolled ? "是" : "否",
+        score: score,
+        wrongLog: wrongLogArr.length > 0 ? wrongLogArr.join(", ") : "全對"
+      };
+
+      document.getElementById("btn-submit").disabled = true;
+      document.getElementById("btn-submit").innerText = "資料送出中...";
+      
+      google.script.run.withSuccessHandler(function(feedbackMsg){
+        showResult(score, feedbackMsg);
+      }).withFailureHandler(function(err){document.getElementById("btn-submit").disabled=false;document.getElementById("btn-submit").innerText="重新送出";alert(err.message||"連線失敗，請稍後重試");}).submitTest(payload);
+    }
+
+    function showResult(score, feedbackMsg) {
+      document.getElementById("result-score").innerText = score;
+      document.getElementById("ai-feedback").innerText = feedbackMsg;
+
+      let detailsHtml = '<h3 style="border-bottom: 2px solid var(--primary); padding-bottom: 10px;">📝 作答回顧與解析</h3>';
+      
+      lastExamReviewData.forEach((item, idx) => {
+        let bgColor = item.isCorrect ? "#f4fdf8" : "#fff5f5";
+        let borderColor = item.isCorrect ? "#2ecc71" : "#e74c3c";
+        
+        detailsHtml += `
+        <div style="background: ${bgColor}; border-left: 6px solid ${borderColor}; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+          <div style="font-weight: bold; margin-bottom: 10px; font-size: 1.1rem;">${idx + 1}. ${item.qTitle}</div>
+          <div style="margin-bottom: 5px;">你的作答：${item.userAnsLetter}. ${item.userAnsText} ${item.isCorrect ? '✅' : '❌'}</div>
+          ${!item.isCorrect ? `<div style="margin-bottom: 5px; color: #c0392b; font-weight: bold;">正確答案：${item.correctAnsLetter}. ${item.correctAnsText}</div>` : ""}
+          
+          <div style="margin-top: 12px; border-top: 1px dashed #ccc; padding-top: 12px; display: flex; align-items: flex-start;">
+            <span class="tts-icon" onclick="speakExplanation(${idx})" title="報讀解析" style="margin-top: 2px;">🔊</span>
+            <div style="flex: 1; text-align: justify; line-height: 1.6;"><strong>解析：</strong>${item.explanation}</div>
+          </div>
+        </div>`;
+      });
+      
+      document.getElementById("result-details").innerHTML = detailsHtml;
+      switchView("view-result");
+    }
+
+    function speakExplanation(idx) {
+      synth.cancel();
+      let text = "解析：" + lastExamReviewData[idx].explanation;
+      let utt = new SpeechSynthesisUtterance(text);
+      utt.lang = 'zh-TW';
+      synth.speak(utt);
+    }
+
+    function backToDashboard() {
+      document.getElementById("sel-lb-article").value = currentTestArticleId;
+      loadLeaderboard(); 
+      switchView("view-dashboard");
+    }
+
+    function loadLeaderboard() {
+      let aid = document.getElementById("sel-lb-article").value;
+      let container = document.getElementById("leaderboard-content");
+      if(!aid) {
+        container.innerHTML = '<p style="color:#666;">請選擇文章以載入排行榜。</p>';
+        return;
+      }
+      container.innerHTML = '<p>排行榜讀取中，請稍候...</p>';
+      google.script.run
+        .withSuccessHandler(renderLeaderboard)
+        .withFailureHandler(function(err){ container.innerHTML = '<p style="color:red;">伺服器連線失敗：' + err + '</p>'; })
+        .getLeaderboard(aid);
+    }
+
+    function renderLeaderboard(boardData) {
+      let container = document.getElementById("leaderboard-content");
+      if(boardData && boardData.error) {
+        container.innerHTML = '<p style="color:red;">後端資料處理錯誤：<br>' + boardData.error + '</p>';
+        return;
+      }
+      if(boardData.length === 0) {
+        container.innerHTML = '<p style="color:#666;">目前這篇文章還沒有人挑戰，搶當第一名吧！</p>';
+        return;
+      }
+      
+      let html = "";
+      boardData.forEach((item, idx) => {
+        let rankClass = ""; let medal = idx + 1 + ".";
+        if(idx === 0) { rankClass = "rank-1"; medal = "🥇"; }
+        else if(idx === 1) { rankClass = "rank-2"; medal = "🥈"; }
+        else if(idx === 2) { rankClass = "rank-3"; medal = "🥉"; }
+        
+        html += `<div class="rank-item ${rankClass}">
+          <div><span style="display:inline-block; width:30px;">${medal}</span> ${item.classNum} ${item.name}</div>
+          <div><strong>${item.score}分</strong> (作答 ${item.time}秒)</div>
+        </div>`;
+      });
+      container.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
